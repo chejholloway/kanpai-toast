@@ -1,0 +1,48 @@
+{
+  "name": "a11y-toast",
+  "version": "0.1.0",
+  "description": "Dependency-free, accessible toast notifications. No framework required.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "style": "./dist/toast.css",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./toast.css": "./dist/toast.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsup index.js --format esm,cjs --dts --clean && node -e \"fs.copyFileSync('toast.css', 'dist/toast.css')\"",
+    "test": "vitest run",
+    "serve": "http-server . -p 8080 -o",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "toast",
+    "notification",
+    "accessibility",
+    "a11y",
+    "aria-live",
+    "vanilla-js"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "jsdom": "^24.0.0",
+    "tsup": "^8.0.0",
+    "vitest": "^4.1.10"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true
+  }
+}

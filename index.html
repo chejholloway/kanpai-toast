@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>a11y-toast Demo</title>
+  <link rel="stylesheet" href="toast.css">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: #f5f5f5;
+      color: #333;
+    }
+    
+    h1 {
+      color: #1f1f1f;
+      margin-bottom: 0.5rem;
+    }
+    
+    .subtitle {
+      color: #666;
+      margin-bottom: 2rem;
+    }
+    
+    .section {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .section h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #1f1f1f;
+    }
+    
+    .button-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    
+    button {
+      padding: 0.75rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    button:active {
+      transform: translateY(0);
+    }
+    
+    .btn-info {
+      background: #1f1f1f;
+      color: white;
+    }
+    
+    .btn-success {
+      background: #1a7f37;
+      color: white;
+    }
+    
+    .btn-error {
+      background: #c1121f;
+      color: white;
+    }
+    
+    .btn-warning {
+      background: #ffcc4d;
+      color: #1f1f1f;
+    }
+    
+    .btn-secondary {
+      background: #e0e0e0;
+      color: #333;
+    }
+    
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      margin-top: 1rem;
+    }
+    
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    
+    label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #666;
+    }
+    
+    select, input[type="number"], input[type="text"] {
+      padding: 0.5rem;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+    
+    .keyboard-hint {
+      background: #e8f4fd;
+      border-left: 4px solid #2196f3;
+      padding: 1rem;
+      margin-top: 1rem;
+      border-radius: 4px;
+    }
+    
+    .keyboard-hint code {
+      background: rgba(0,0,0,0.1);
+      padding: 0.2rem 0.4rem;
+      border-radius: 3px;
+      font-family: monospace;
+    }
+    
+    .flood-test {
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>a11y-toast Demo</h1>
+  <p class="subtitle">Accessible toast notifications with screen reader support and keyboard navigation</p>
+  
+  <div class="section">
+    <h2>Basic Toasts</h2>
+    <div class="button-grid">
+      <button class="btn-info" onclick="showInfo()">Info</button>
+      <button class="btn-success" onclick="showSuccess()">Success</button>
+      <button class="btn-warning" onclick="showWarning()">Warning</button>
+      <button class="btn-error" onclick="showError()">Error</button>
+    </div>
+  </div>
+  
+  <div class="section">
+    <h2>Custom Options</h2>
+    <div class="controls">
+      <div class="control-group">
+        <label for="position">Position</label>
+        <select id="position">
+          <option value="top-right">Top Right</option>
+          <option value="top-left">Top Left</option>
+          <option value="top-center">Top Center</option>
+          <option value="bottom-right">Bottom Right</option>
+          <option value="bottom-left">Bottom Left</option>
+          <option value="bottom-center">Bottom Center</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="duration">Duration (ms, 0 = sticky)</label>
+        <input type="number" id="duration" value="5000" min="0" step="1000">
+      </div>
+      <div class="control-group">
+        <label for="customMessage">Message</label>
+        <input type="text" id="customMessage" value="Custom toast message" placeholder="Enter message">
+      </div>
+    </div>
+    <div class="button-grid">
+      <button class="btn-secondary" onclick="showCustom()">Show Custom Toast</button>
+      <button class="btn-secondary" onclick="showSticky()">Show Sticky Toast</button>
+    </div>
+  </div>
+  
+  <div class="section">
+    <h2>Actions</h2>
+    <div class="button-grid">
+      <button class="btn-secondary" onclick="dismissAll()">Dismiss All</button>
+      <button class="btn-secondary" onclick="floodTest()">Flood Test (6 toasts)</button>
+    </div>
+  </div>
+  
+  <div class="keyboard-hint">
+    <strong>Keyboard Shortcut:</strong> Press <code>Alt+T</code> to instantly focus the most recent toast.
+  </div>
+  
+  <script type="module">
+    import toast from './index.js';
+    
+    // Make toast available globally for onclick handlers
+    window.toast = toast;
+    
+    window.showInfo = () => {
+      toast.info('This is an info message');
+    };
+    
+    window.showSuccess = () => {
+      toast.success('Changes saved successfully!');
+    };
+    
+    window.showWarning = () => {
+      toast.warning('Please review before proceeding');
+    };
+    
+    window.showError = () => {
+      toast.error('Could not save changes. Try again.');
+    };
+    
+    window.showCustom = () => {
+      const position = document.getElementById('position').value;
+      const duration = parseInt(document.getElementById('duration').value, 10);
+      const message = document.getElementById('customMessage').value || 'Custom message';
+      
+      toast.configure({ position });
+      toast(message, { duration, variant: 'info' });
+    };
+    
+    window.showSticky = () => {
+      toast.configure({ position: document.getElementById('position').value });
+      toast('This toast will stay until dismissed', { duration: 0, variant: 'info' });
+    };
+    
+    window.dismissAll = () => {
+      toast.dismissAll();
+    };
+    
+    window.floodTest = () => {
+      toast.configure({ position: 'top-right' });
+      for (let i = 1; i <= 6; i++) {
+        toast(`Flood test message ${i}`, { duration: 0 });
+      }
+    };
+  </script>
+</body>
+</html>
