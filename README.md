@@ -1,4 +1,4 @@
-# kanpai
+# kanpai-toast
 
 Toast notifications that get announced to screen readers, work from the keyboard, and don't leak timers. No framework, no dependencies.
 
@@ -101,7 +101,7 @@ toast.configure({ position }): void
 npm install
 npm run test      # vitest + jsdom, 25 cases
 npm run build     # bundle to dist/ (esm + cjs + .d.ts)
-npm run serve     # local server at http://localhost:8080, opens demo.html
+npm run serve     # local server at http://localhost:8080, opens demo/index.html
 ```
 
 Tests cover: live-region routing by variant, auto-dismiss timing and custom durations, persistent (`duration: 0`) toasts, pause/resume on hover and keyboard focus, the dismiss-during-hover race above, Escape-to-dismiss, close-button behavior, the 5-toast eviction cap and its immediate (non-animated) removal, `dismissAll`, reduced-motion's instant removal, `configure()`, focus restoration (including a stale/disconnected focus-stack entry, and falling through to another open toast), and HMR safety for both live regions and global listeners.
