@@ -356,39 +356,70 @@ describe('HMR safety', () => {
 });
 
 describe('configure()', () => {
-  it('sets data-position on both regions', async () => {
+  it('sets data-position on the wrapper', async () => {
     const toast = await freshToast();
     toast('trigger region creation');
     toast.configure({ position: 'bottom-left' });
 
-    document.querySelectorAll('.kanpai-region').forEach((r) => {
-      expect(r.getAttribute('data-position')).toBe('bottom-left');
-    });
+    expect(document.querySelector('.kanpai-stack').getAttribute('data-position')).toBe(
+      'bottom-left'
+    );
   });
 
-  it('applies the configured position to regions created afterward', async () => {
+  it('applies the configured position to the wrapper created afterward', async () => {
     const toast = await freshToast();
     toast.configure({ position: 'top-center' });
-    toast('first toast creates the regions');
+    toast('first toast creates the wrapper');
 
-    document.querySelectorAll('.kanpai-region').forEach((r) => {
-      expect(r.getAttribute('data-position')).toBe('top-center');
-    });
+    expect(document.querySelector('.kanpai-stack').getAttribute('data-position')).toBe(
+      'top-center'
+    );
   });
 
   it('ignores calls with no position', async () => {
     const toast = await freshToast();
     toast('hi');
-    const before = document
-      .querySelector('.kanpai-region')
-      .getAttribute('data-position');
+    const before = document.querySelector('.kanpai-stack').getAttribute('data-position');
 
     toast.configure({});
     toast.configure();
 
-    const after = document
-      .querySelector('.kanpai-region')
-      .getAttribute('data-position');
+    const after = document.querySelector('.kanpai-stack').getAttribute('data-position');
     expect(after).toBe(before);
+  });
+});
+
+describe('region layout', () => {
+  it('nests both live regions inside one shared wrapper instead of two independently-anchored boxes', async () => {
+    const toast = await freshToast();
+    toast.info('info one');
+    toast.warning('warn one');
+
+    const wrapper = document.querySelector('.kanpai-stack');
+    expect(wrapper).not.toBeNull();
+
+    const politeRegion = wrapper.querySelector('.kanpai-region--polite');
+    const assertiveRegion = wrapper.querySelector('.kanpai-region--assertive');
+
+    // Both regions are children of the one positioned wrapper — this is
+    // what prevents them from each anchoring to the same corner and
+    // visually colliding when both have toasts at once.
+    expect(politeRegion.parentElement).toBe(wrapper);
+    expect(assertiveRegion.parentElement).toBe(wrapper);
+
+    // Only the wrapper carries the position data — the regions themselves
+    // are no longer independently positioned.
+    expect(wrapper.hasAttribute('data-position')).toBe(true);
+    expect(politeRegion.hasAttribute('data-position')).toBe(false);
+    expect(assertiveRegion.hasAttribute('data-position')).toBe(false);
+  });
+
+  it('creates exactly one wrapper even when both variants are used across multiple calls', async () => {
+    const toast = await freshToast();
+    toast.info('one');
+    toast.error('two');
+    toast.success('three');
+
+    expect(document.querySelectorAll('.kanpai-stack')).toHaveLength(1);
   });
 });

@@ -32,6 +32,8 @@ const MAX_FOCUS_STACK_SIZE = 20;
 const GLOBAL_LISTENERS_KEY = '__kanpaiGlobalListeners__';
 
 /** @type {HTMLElement|null} */
+let stackWrapper = null;
+/** @type {HTMLElement|null} */
 let politeLiveRegion = null;
 /** @type {HTMLElement|null} */
 let assertiveLiveRegion = null;
@@ -52,42 +54,58 @@ const prefersReducedMotion = () =>
 
 const isInsideToast = (el) => el instanceof Element && !!el.closest('.kanpai');
 
+const createStackWrapper = () => {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'kanpai-stack';
+  wrapper.setAttribute('data-position', toastPlacement);
+  document.body.appendChild(wrapper);
+  return wrapper;
+};
+
 const createLiveRegion = (liveType) => {
   const region = document.createElement('div');
   region.className = `kanpai-region kanpai-region--${liveType}`;
   region.setAttribute('aria-live', liveType);
   region.setAttribute('aria-atomic', 'false');
   region.setAttribute('aria-label', 'Notifications');
-  region.setAttribute('data-position', toastPlacement);
-  document.body.appendChild(region);
   return region;
 };
 
-// Query existing regions before creating new ones (HMR-safe)
+// Query existing elements before creating new ones (HMR-safe). Both live
+// regions live inside one shared, actually-positioned wrapper — this is
+// what stops them from independently anchoring to the same corner and
+// visually colliding when both have content at once.
 const ensureLiveRegions = () => {
-  const existingPolite = document.querySelector('.kanpai-region--polite');
-  const existingAssertive = document.querySelector('.kanpai-region--assertive');
-
-  if (existingPolite) {
-    politeLiveRegion = existingPolite;
-    politeLiveRegion.setAttribute('data-position', toastPlacement);
+  const existingWrapper = document.querySelector('.kanpai-stack');
+  if (existingWrapper) {
+    stackWrapper = existingWrapper;
+    stackWrapper.setAttribute('data-position', toastPlacement);
   } else {
-    politeLiveRegion = createLiveRegion('polite');
+    stackWrapper = createStackWrapper();
   }
 
+  const existingPolite = stackWrapper.querySelector('.kanpai-region--polite');
+  if (existingPolite) {
+    politeLiveRegion = existingPolite;
+  } else {
+    politeLiveRegion = createLiveRegion('polite');
+    stackWrapper.appendChild(politeLiveRegion);
+  }
+
+  const existingAssertive = stackWrapper.querySelector('.kanpai-region--assertive');
   if (existingAssertive) {
     assertiveLiveRegion = existingAssertive;
-    assertiveLiveRegion.setAttribute('data-position', toastPlacement); // was: assertiveAssertiveRegion (crash)
   } else {
     assertiveLiveRegion = createLiveRegion('assertive');
+    stackWrapper.appendChild(assertiveLiveRegion);
   }
 };
 
 const configureToastPlacement = (options) => {
   toastPlacement = options?.position ?? toastPlacement;
-  [politeLiveRegion, assertiveLiveRegion]
-    .filter(Boolean)
-    .forEach(region => region.setAttribute('data-position', toastPlacement));
+  if (stackWrapper) {
+    stackWrapper.setAttribute('data-position', toastPlacement);
+  }
 };
 
 const scheduleToastDismissal = (toastRecord) => {

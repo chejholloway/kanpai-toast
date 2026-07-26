@@ -1,117 +1,309 @@
+/* --------------------------------------------------------------
+   kanpai – bleeding-edge CSS (ES-module ready)
+   -------------------------------------------------------------- */
+
+/* ------------------------------------------------------------------
+   1) Cascade layers – let consumers stack their own overrides cleanly
+   ------------------------------------------------------------------ */
+@layer reset, base, variants, utilities, animations;
+
+/* ------------------------------------------------------------------
+   2) Root custom properties
+   ------------------------------------------------------------------ */
 :root {
-  --kanpai-bg: #1f1f1f;
-  --kanpai-fg: #ffffff;
-  --kanpai-radius: 6px;
-  --kanpai-success-bg: #1a7f37;
-  --kanpai-error-bg: #c1121f;
-  --kanpai-warning-bg: #ffcc4d;
-  --kanpai-warning-fg: #1f1f1f;
-  --kanpai-gap: 0.5rem;
-  --kanpai-z: 1000;
-  --kanpai-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  /* colour palette */
+  --kanpai-bg:               #1f1f1f;
+  --kanpai-fg:                #ffffff;
+  --kanpai-success-bg:       #1a7f37;
+  --kanpai-error-bg:         #c1121f;
+  --kanpai-warning-bg:       #ffcc4d;
+  --kanpai-warning-fg:       #1f1f1f;
+
+  /* geometry & layout */
+  --kanpai-radius:           6px;
+  --kanpai-gap:              0.5rem;
+  --kanpai-z:                1000;
+  --kanpai-shadow:           0 2px 8px rgba(0, 0, 0, 0.25);
+  --kanpai-min-width:        250px;
+  --kanpai-max-width:        360px;
+  --kanpai-region-padding:   1rem;
+
+  /* animation */
+  --kanpai-fade-duration:    200ms;
+  --kanpai-fade-easing:      ease;
 }
 
-.kanpai-region {
-  position: fixed;
-  z-index: var(--kanpai-z);
-  display: flex;
-  flex-direction: column;
-  gap: var(--kanpai-gap);
-  padding: 1rem;
-  margin: 0;
-  max-width: min(90vw, 360px);
-  pointer-events: none; /* clicks pass through the empty region, land on toasts */
+/* ------------------------------------------------------------------
+   3) Typed custom properties – progressive enhancement only.
+      The actual transition runs on `opacity`/`translate` below, so
+      browsers without @property support still animate correctly;
+      they just don't get the extra type-checking/interpolation
+      guarantees this gives newer engines.
+   ------------------------------------------------------------------ */
+@property --kanpai-fade-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --kanpai-fade-translate {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-.kanpai-region[data-position='top-right'] {
-  top: 0;
-  right: 0;
-}
-.kanpai-region[data-position='top-left'] {
-  top: 0;
-  left: 0;
-}
-.kanpai-region[data-position='top-center'] {
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.kanpai-region[data-position='bottom-right'] {
-  bottom: 0;
-  right: 0;
-  flex-direction: column-reverse;
-}
-.kanpai-region[data-position='bottom-left'] {
-  bottom: 0;
-  left: 0;
-  flex-direction: column-reverse;
-}
-.kanpai-region[data-position='bottom-center'] {
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  flex-direction: column-reverse;
+/* ------------------------------------------------------------------
+   4) Reset layer – keep specificity low, undo browser button/div
+      defaults before the base layer rebuilds them deliberately
+   ------------------------------------------------------------------ */
+@layer reset {
+  .kanpai,
+  .kanpai-stack,
+  .kanpai-region,
+  .kanpai__close,
+  .kanpai__message {
+    all: unset;
+    box-sizing: border-box;
+  }
 }
 
-.kanpai {
-  pointer-events: auto;
-  min-width: 250px;
-  padding: 0.75rem 1rem;
-  background: var(--kanpai-bg);
-  color: var(--kanpai-fg);
-  border-radius: var(--kanpai-radius);
-  /* WCAG 2.1 Forced Colors Mode: keeps the shape visible when backgrounds are stripped */
-  border: 1px solid transparent;
-  box-shadow: var(--kanpai-shadow);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
+/* ------------------------------------------------------------------
+   5) Base layer – layout, positioning, colour-scheme
+   ------------------------------------------------------------------ */
+@layer base {
+  .kanpai,
+  .kanpai-stack {
+    color-scheme: dark light;
+  }
 
-.kanpai--success {
-  background: var(--kanpai-success-bg);
-}
-.kanpai--error {
-  background: var(--kanpai-error-bg);
-}
-.kanpai--warning {
-  background: var(--kanpai-warning-bg);
-  color: var(--kanpai-warning-fg);
-}
+  /* --------------------------------------------------------------
+     Positioned wrapper. This is the ONLY fixed-position anchor
+     point — it holds both live regions as plain in-flow flex
+     children, so they stack together as one combined list instead
+     of each independently anchoring to the same corner and visually
+     colliding whenever both have toasts at once.
+     -------------------------------------------------------------- */
+  .kanpai-stack {
+    position: fixed;
+    z-index: var(--kanpai-z);
+    display: flex;
+    flex-direction: column;
+    gap: var(--kanpai-gap);
+    padding: var(--kanpai-region-padding);
+    margin: 0;
+    /* Definite (non-auto) width — required for container-type: inline-size
+       below. Under size containment, an auto width resolves as if the box
+       had no content, collapsing it to ~0. An explicit width sidesteps
+       that entirely instead of fighting it. */
+    inline-size: min(90vw, calc(var(--kanpai-max-width) + (var(--kanpai-region-padding) * 2)));
+    pointer-events: none;         /* clicks pass through the empty area */
+    container-type: inline-size;  /* for the container query below */
+  }
 
-.kanpai--hide {
-  opacity: 0;
-  transform: translateY(-8px);
-}
+  /* ----------------------------------------------------------------
+     Placement variants — each rule fully specifies both ends of both
+     axes via the inset-inline/inset-block shorthands, so there's no
+     leftover value from a previous match to conflict with. align-items
+     is set per position (rather than left at the stretch default) so
+     each toast keeps its own natural, content-clamped width instead of
+     being stretched to the wrapper's reserved max-width.
+     ---------------------------------------------------------------- */
+  .kanpai-stack[data-position='top-right'] {
+    inset-inline: auto 0;
+    inset-block: 0 auto;
+    align-items: flex-end;
+  }
+  .kanpai-stack[data-position='top-left'] {
+    inset-inline: 0 auto;
+    inset-block: 0 auto;
+    align-items: flex-start;
+  }
+  .kanpai-stack[data-position='top-center'] {
+    inset-inline: 50% auto;
+    inset-block: 0 auto;
+    translate: -50% 0;
+    align-items: center;
+  }
+  .kanpai-stack[data-position='bottom-right'] {
+    inset-inline: auto 0;
+    inset-block: auto 0;
+    align-items: flex-end;
+  }
+  .kanpai-stack[data-position='bottom-left'] {
+    inset-inline: 0 auto;
+    inset-block: auto 0;
+    align-items: flex-start;
+  }
+  .kanpai-stack[data-position='bottom-center'] {
+    inset-inline: 50% auto;
+    inset-block: auto 0;
+    translate: -50% 0;
+    align-items: center;
+  }
 
-.kanpai__message {
-  overflow-wrap: anywhere;
-}
+  /* Bottom-anchored positions reverse the stack direction so the
+     newest toast — in either region — lands nearest the anchor edge.
+     This applies to both the wrapper (ordering the two region groups
+     relative to each other) and each region (ordering its own toasts). */
+  .kanpai-stack[data-position^='bottom-'] {
+    flex-direction: column-reverse;
+  }
+  .kanpai-stack[data-position^='bottom-'] .kanpai-region {
+    flex-direction: column-reverse;
+  }
 
-.kanpai__close {
-  flex-shrink: 0;
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-size: 1.2rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 0.25rem;
-}
+  /* --------------------------------------------------------------
+     Live region groups — plain in-flow flex containers. All actual
+     positioning lives on .kanpai-stack above; a region just groups
+     its own toasts together within the shared stack.
+     -------------------------------------------------------------- */
+  .kanpai-region {
+    display: flex;
+    flex-direction: column;
+    gap: var(--kanpai-gap);
+    pointer-events: none;
+  }
 
-/* WCAG 2.2 Focus Appearance: ensures focus indicator is 2px solid and offset so it's always distinct */
-.kanpai__close:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
+  /* --------------------------------------------------------------
+     Toast element
+     -------------------------------------------------------------- */
   .kanpai {
+    pointer-events: auto;
+    min-inline-size: var(--kanpai-min-width);
+    /* shrink the min width when the region itself gets narrow */
+    @container (max-width: 300px) {
+      min-inline-size: 200px;
+    }
+    max-inline-size: min(90vw, var(--kanpai-max-width));
+    padding: 0.75rem 1rem;
+    background: var(--kanpai-bg);
+    color: var(--kanpai-fg);
+    border-radius: var(--kanpai-radius);
+    border: 1px solid transparent;   /* keeps shape visible in forced-colors mode */
+    box-shadow: var(--kanpai-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    opacity: var(--kanpai-fade-opacity, 1);
+    translate: 0 var(--kanpai-fade-translate, 0);
+    transition:
+      opacity var(--kanpai-fade-duration) var(--kanpai-fade-easing),
+      translate var(--kanpai-fade-duration) var(--kanpai-fade-easing);
+  }
+
+  /* ----------------------------------------------------------------
+     Variant colours. Plain selectors here, not :where() — :where()
+     zeroes out specificity entirely, which meant these were losing
+     to .kanpai's own background declaration regardless of source
+     order. Matching .kanpai's specificity and coming later in the
+     source is what makes the override actually take.
+     ---------------------------------------------------------------- */
+  .kanpai--success {
+    background: var(--kanpai-success-bg);
+    color: var(--kanpai-fg);
+  }
+  .kanpai--error {
+    background: var(--kanpai-error-bg);
+    color: var(--kanpai-fg);
+  }
+  .kanpai--warning {
+    background: var(--kanpai-warning-bg);
+    color: var(--kanpai-warning-fg);
+  }
+
+  /* ----------------------------------------------------------------
+     Hide animation – driven by the typed custom properties
+     ---------------------------------------------------------------- */
+  .kanpai--hide {
+    --kanpai-fade-opacity: 0;
+    --kanpai-fade-translate: -8px;
+  }
+
+  /* ----------------------------------------------------------------
+     Message & close button
+     ---------------------------------------------------------------- */
+  .kanpai__message {
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+
+  .kanpai__close {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding-inline: 0.25rem;
+  }
+
+  /* ----------------------------------------------------------------
+     Focus ring – outline the whole toast when its close button has
+     visible focus, using :has() on the parent
+     ---------------------------------------------------------------- */
+  .kanpai:has(.kanpai__close:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: var(--kanpai-radius);
+  }
+
+  .kanpai__close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   6) Animations layer – keyframe alternative to the transition above,
+      for anyone who layers in their own transition overrides and
+      still wants a guaranteed exit animation
+   ------------------------------------------------------------------ */
+@layer animations {
+  @keyframes kanpai-fade-out {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    to {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+
+  .kanpai--hide {
+    animation: kanpai-fade-out var(--kanpai-fade-duration) var(--kanpai-fade-easing) forwards;
+  }
+}
+
+/* ------------------------------------------------------------------
+   7) Forced-colors mode – guarantee visibility when the OS forces
+      its own palette
+   ------------------------------------------------------------------ */
+@media (forced-colors: active) {
+  .kanpai {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .kanpai--success,
+  .kanpai--error,
+  .kanpai--warning {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* ------------------------------------------------------------------
+   8) Reduced motion – turn off all transitions/animations
+   ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .kanpai,
+  .kanpai--hide {
+    animation: none;
     transition: none;
   }
 }
