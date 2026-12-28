@@ -9,9 +9,14 @@
   "style": "./dist/kanpai.css",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./kanpai.css": "./dist/kanpai.css"
   },
@@ -22,7 +27,7 @@
     "*.css"
   ],
   "scripts": {
-    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsup src/index.js --format esm,cjs --dts && node -e \"fs.copyFileSync('styles/kanpai.css', 'dist/kanpai.css')\"",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsup src/index.js --format esm,cjs && node -e \"fs.copyFileSync('styles/kanpai.css', 'dist/kanpai.css'); fs.copyFileSync('types/index.d.ts', 'dist/index.d.ts'); fs.copyFileSync('types/index.d.ts', 'dist/index.d.cts')\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "serve": "http-server . -p 8080 -o /demo/index.html",

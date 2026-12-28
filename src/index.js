@@ -16,6 +16,8 @@
  * @property {number}                totalDurationMs
  * @property {number}                remainingMs
  * @property {number|null}           startTimestamp
+ * @property {boolean}               isHovered
+ * @property {boolean}               isFocused
  */
 
 const TOAST_VARIANT_TO_ROLE = {
@@ -53,6 +55,16 @@ const prefersReducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 const isInsideToast = (el) => el instanceof Element && !!el.closest('.kanpai');
+
+// macOS types a dagger for Option+T, and non-Latin layouts report their own
+// letter, so e.key alone misses both. The physical-key fallback is limited to
+// non-Latin letters so Dvorak's Alt+Y (on the physical T key) isn't hijacked.
+// Ctrl is excluded because Windows reports AltGr as Ctrl+Alt.
+const isFocusToastShortcut = (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return false;
+  const key = e.key.toLowerCase();
+  return key === 't' || key === '†' || (e.code === 'KeyT' && !/^[a-z]$/.test(key));
+};
 
 const createStackWrapper = () => {
   const wrapper = document.createElement('div');
@@ -126,7 +138,28 @@ const pauseToastTimer = (toastRecord) => {
 
 const resumeToastTimer = (toastRecord) => {
   if (toastRecord.totalDurationMs <= 0 || toastRecord.timer || !activeToasts.has(toastRecord.id)) return;
+  // Either one alone keeps it paused: a passing mouse must not restart the
+  // countdown on a toast the keyboard user is still inside.
+  if (toastRecord.isHovered || toastRecord.isFocused) return;
   scheduleToastDismissal(toastRecord);
+};
+
+// Hand focus back to the page: the last place the user was, then older Alt+T
+// origins. Candidates may be detached, disabled or hidden by now, so check
+// that focus actually landed before stopping.
+const restoreFocusToPage = () => {
+  const candidates = [initialFocusReference, ...focusStack.reverse()];
+  focusStack = [];
+
+  for (const candidate of candidates) {
+    // body.focus() is a silent no-op, so body never counts as a target.
+    if (!candidate?.isConnected || candidate === document.body) continue;
+    candidate.focus();
+    if (document.activeElement === candidate) return;
+  }
+
+  // Nowhere to go. Blurring is what releases focus back to the document.
+  document.activeElement?.blur();
 };
 
 /**
@@ -150,24 +183,7 @@ const dismissToast = (toastId, opts = {}) => {
     if (nextToast) {
       nextToast.element.querySelector('.kanpai__close')?.focus();
     } else {
-      let restored = false;
-      while (focusStack.length > 0 && !restored) {
-        const candidate = focusStack.pop();
-        if (candidate?.isConnected) {
-          candidate.focus();
-          restored = true;
-        }
-      }
-      if (!restored) {
-        if (initialFocusReference?.isConnected) {
-          initialFocusReference.focus();
-        } else {
-          // document.body.focus() is a no-op — body isn't focusable unless
-          // it has a tabindex. Blurring the outgoing element is what
-          // actually hands focus back to the document.
-          document.activeElement?.blur();
-        }
-      }
+      restoreFocusToPage();
     }
   }
 
@@ -212,14 +228,14 @@ if (typeof window !== 'undefined') {
   };
 
   const handleGlobalKeydown = (e) => {
-    if (!(e.altKey && e.key.toLowerCase() === 't')) return;
+    if (!isFocusToastShortcut(e)) return;
     const latestToast = [...activeToasts.values()].at(-1);
     if (!latestToast) return;
 
     e.preventDefault();
 
     const current = document.activeElement;
-    if (current && !isInsideToast(current)) {
+    if (current && current !== document.body && !isInsideToast(current)) {
       focusStack.push(current);
       if (focusStack.length > MAX_FOCUS_STACK_SIZE) focusStack.shift();
     }
@@ -232,7 +248,11 @@ if (typeof window !== 'undefined') {
   window[GLOBAL_LISTENERS_KEY] = {
     focusin: handleGlobalFocusIn,
     keydown: handleGlobalKeydown,
-    initialFocusReference,
+    // A getter, so the next instance reads the current value on reload
+    // rather than whatever it was when this one loaded.
+    get initialFocusReference() {
+      return initialFocusReference;
+    },
   };
 }
 
@@ -247,6 +267,10 @@ const toast = (toastMessage, toastOptions = {}) => {
   const { variant = 'info', duration = DEFAULT_AUTO_DISMISS_DURATION_MS, id = `toast-${++toastIdCounter}` } = toastOptions;
   const ariaRole = TOAST_VARIANT_TO_ROLE[variant];
   const targetRegion = ariaRole === 'alert' ? assertiveLiveRegion : politeLiveRegion;
+
+  // Reusing an active id replaces that toast. Without this the old element is
+  // orphaned: undismissable, and its timer would dismiss the new one.
+  dismissToast(id, { immediate: true });
 
   if (activeToasts.size >= MAX_SIMULTANEOUS_TOASTS) {
     const oldestToastId = [...activeToasts.keys()].at(0);
@@ -284,15 +308,25 @@ const toast = (toastMessage, toastOptions = {}) => {
     totalDurationMs: duration,
     remainingMs: duration,
     startTimestamp: null,
+    isHovered: false,
+    isFocused: false,
   };
 
   activeToasts.set(id, toastRecord);
   scheduleToastDismissal(toastRecord);
 
-  toastElement.addEventListener('mouseenter', () => pauseToastTimer(toastRecord));
-  toastElement.addEventListener('mouseleave', () => resumeToastTimer(toastRecord));
-  toastElement.addEventListener('focusin',   () => pauseToastTimer(toastRecord));
-  toastElement.addEventListener('focusout',  () => resumeToastTimer(toastRecord));
+  const holdWhile = (flag, startEvent, endEvent) => {
+    toastElement.addEventListener(startEvent, () => {
+      toastRecord[flag] = true;
+      pauseToastTimer(toastRecord);
+    });
+    toastElement.addEventListener(endEvent, () => {
+      toastRecord[flag] = false;
+      resumeToastTimer(toastRecord);
+    });
+  };
+  holdWhile('isHovered', 'mouseenter', 'mouseleave');
+  holdWhile('isFocused', 'focusin', 'focusout');
 
   return id;
 };
