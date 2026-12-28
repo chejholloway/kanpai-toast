@@ -254,6 +254,15 @@ if (typeof window !== 'undefined') {
       return initialFocusReference;
     },
   };
+
+  // Create the live regions up front. Screen readers tend to miss content
+  // that arrives in the same tick as its region, which would swallow the
+  // first toast. toast() still recreates them if the page removes them.
+  if (document.body) {
+    ensureLiveRegions();
+  } else {
+    document.addEventListener('DOMContentLoaded', ensureLiveRegions, { once: true });
+  }
 }
 
 const toast = (toastMessage, toastOptions = {}) => {

@@ -67,7 +67,7 @@ toast.configure({ position }): void
 
 ## Why this isn't just a div with `opacity: 0`
 
-**Two live regions, not one.** `info`/`success` go into a polite region (`role="status"`); `warning`/`error` go into a separate assertive region (`role="alert"`). One region for everything means you're either interrupting people constantly or getting ignored. Screen readers announce `alert` immediately and `status` whenever the user's idle, and that split isn't cosmetic, it changes what actually gets heard.
+**Two live regions, not one.** `info`/`success` go into a polite region (`role="status"`); `warning`/`error` go into a separate assertive region (`role="alert"`). One region for everything means you're either interrupting people constantly or getting ignored. Screen readers announce `alert` immediately and `status` whenever the user's idle, and that split isn't cosmetic, it changes what actually gets heard. Both regions are added to the page, empty, when you import the library, because screen readers tend to miss content that shows up at the same moment as its region. So import it at startup, not lazily right before your first toast.
 
 **`aria-atomic="false"`.** Set it to `true` and every new toast makes the screen reader re-read the entire region, old toasts included. `false` means each one announces once, on arrival, and shuts up after that.
 
