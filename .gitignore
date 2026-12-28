@@ -4,3 +4,4 @@
 /test/coverage
 /test/snapshots
 package-lock.json
+/TXTs/npm-publish.txt
