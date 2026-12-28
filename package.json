@@ -1,6 +1,6 @@
 {
   "name": "kanpai-toast",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Dependency-free, accessible toast notifications. No framework required.",
   "type": "module",
   "main": "./dist/index.cjs",
